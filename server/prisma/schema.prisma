@@ -1,0 +1,423 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum WorkspaceType {
+  SHARED_DEMO
+  SANDBOX
+}
+
+enum EquipmentType {
+  PUMP
+  MOTOR
+  TANK
+  VALVE
+  OTHER
+}
+
+enum EquipmentStatus {
+  RUNNING
+  STOPPED
+  FAULT
+  MAINTENANCE
+}
+
+enum InstrumentType {
+  PRESSURE
+  TEMPERATURE
+  LEVEL
+  FLOW
+  PH
+  TURBIDITY
+  CONDUCTIVITY
+  CHLORINE
+  OTHER
+}
+
+enum SignalType {
+  AI
+  AO
+  DI
+  DO
+}
+
+enum ControllerStatus {
+  ONLINE
+  OFFLINE
+  FAULT
+}
+
+enum MeasurementQuality {
+  GOOD
+  BAD
+  UNCERTAIN
+}
+
+enum AlarmCondition {
+  HIGH
+  HIGH_HIGH
+  LOW
+  LOW_LOW
+  DEVIATION
+  BAD_QUALITY
+}
+
+enum AlarmSeverity {
+  INFO
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AlarmState {
+  ACTIVE
+  ACKNOWLEDGED
+  CLEARED
+}
+
+enum WorkOrderStatus {
+  OPEN
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum WorkOrderPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum WorkOrderType {
+  PREVENTIVE
+  CORRECTIVE
+  INSPECTION
+  EMERGENCY
+}
+
+enum CalibrationResult {
+  PASSED
+  FAILED
+  CONDITIONAL
+}
+
+enum AuditActorType {
+  SYSTEM
+  VISITOR
+  USER
+}
+
+model Workspace {
+  id        String        @id @default(cuid())
+  name      String
+  type      WorkspaceType
+  expiresAt DateTime?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  plants    Plant[]
+  auditLogs AuditLog[]
+
+  @@index([type])
+  @@index([expiresAt])
+}
+
+model Plant {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  location    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  areas Area[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId])
+}
+
+model Area {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  plantId String
+  plant   Plant  @relation(fields: [plantId], references: [id], onDelete: Cascade)
+
+  equipment   Equipment[]
+  instruments Instrument[]
+  controllers IOController[]
+
+  @@unique([plantId, name])
+  @@index([plantId])
+}
+
+model Equipment {
+  id          String          @id @default(cuid())
+  tag         String
+  name        String
+  type        EquipmentType
+  status      EquipmentStatus @default(STOPPED)
+  description String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  areaId String
+  area   Area   @relation(fields: [areaId], references: [id], onDelete: Cascade)
+
+  instruments       Instrument[]
+  ioChannels        IOChannel[]
+  alarmRules        AlarmRule[]
+  maintenanceOrders MaintenanceWorkOrder[]
+
+  @@unique([areaId, tag])
+  @@index([areaId])
+  @@index([type, status])
+}
+
+model Instrument {
+  id          String         @id @default(cuid())
+  tag         String
+  name        String
+  type        InstrumentType
+  signalType  SignalType
+  unit        String?
+  minRange    Float?
+  maxRange    Float?
+  description String?
+  isActive    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  areaId String
+  area   Area   @relation(fields: [areaId], references: [id], onDelete: Cascade)
+
+  equipmentId String?
+  equipment   Equipment? @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
+
+  ioChannel    IOChannel?
+  measurements Measurement[]
+  alarmRules   AlarmRule[]
+  calibrations CalibrationRecord[]
+
+  @@unique([areaId, tag])
+  @@index([areaId])
+  @@index([equipmentId])
+  @@index([type])
+}
+
+model IOController {
+  id          String           @id @default(cuid())
+  tag         String
+  name        String
+  description String?
+  status      ControllerStatus @default(ONLINE)
+  isSimulated Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  areaId String
+  area   Area   @relation(fields: [areaId], references: [id], onDelete: Cascade)
+
+  channels IOChannel[]
+
+  @@unique([areaId, tag])
+  @@index([areaId])
+  @@index([status])
+}
+
+model IOChannel {
+  id            String     @id @default(cuid())
+  tag           String
+  name          String
+  signalType    SignalType
+  channelNumber Int
+  address       String?
+  unit          String?
+
+  // Raw signal range, e.g. 4–20 mA
+  rawMin Float?
+  rawMax Float?
+
+  // Engineering range, e.g. 0–10 bar
+  engineeringMin Float?
+  engineeringMax Float?
+
+  isSimulated Boolean  @default(true)
+  isEnabled   Boolean  @default(true)
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  controllerId String
+  controller   IOController @relation(fields: [controllerId], references: [id], onDelete: Cascade)
+
+  instrumentId String?     @unique
+  instrument   Instrument? @relation(fields: [instrumentId], references: [id], onDelete: SetNull)
+
+  equipmentId String?
+  equipment   Equipment? @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
+
+  @@unique([controllerId, tag])
+  @@unique([controllerId, channelNumber])
+  @@index([signalType, isEnabled])
+  @@index([equipmentId])
+}
+
+model Measurement {
+  id String @id @default(cuid())
+
+  // Original signal and converted process value
+  rawValue         Float
+  engineeringValue Float
+
+  unit       String?
+  quality    MeasurementQuality @default(GOOD)
+  recordedAt DateTime
+
+  createdAt DateTime @default(now())
+
+  instrumentId String
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@unique([instrumentId, recordedAt])
+  @@index([instrumentId, recordedAt])
+  @@index([quality, recordedAt])
+}
+
+model AlarmRule {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+
+  condition AlarmCondition
+  threshold Float?
+  severity  AlarmSeverity  @default(MEDIUM)
+
+  delaySeconds Int     @default(0)
+  deadband     Float   @default(0)
+  isEnabled    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  instrumentId String?
+  instrument   Instrument? @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  equipmentId String?
+  equipment   Equipment? @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  events AlarmEvent[]
+
+  @@index([instrumentId])
+  @@index([equipmentId])
+  @@index([isEnabled, severity])
+}
+
+model AlarmEvent {
+  id    String     @id @default(cuid())
+  state AlarmState @default(ACTIVE)
+
+  message      String
+  triggerValue Float?
+
+  triggeredAt    DateTime  @default(now())
+  acknowledgedAt DateTime?
+  clearedAt      DateTime?
+
+  // Display name or identifier of the acknowledging operator
+  acknowledgedBy String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  alarmRuleId String
+  alarmRule   AlarmRule @relation(fields: [alarmRuleId], references: [id], onDelete: Cascade)
+
+  @@index([state, triggeredAt])
+  @@index([alarmRuleId, triggeredAt])
+}
+
+model MaintenanceWorkOrder {
+  id          String  @id @default(cuid())
+  workOrderNo String  @unique
+  title       String
+  description String?
+
+  type     WorkOrderType     @default(CORRECTIVE)
+  priority WorkOrderPriority @default(MEDIUM)
+  status   WorkOrderStatus   @default(OPEN)
+
+  scheduledAt DateTime?
+  startedAt   DateTime?
+  completedAt DateTime?
+
+  assignedTo String?
+  remarks    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  equipmentId String
+  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  @@index([equipmentId])
+  @@index([status, priority])
+  @@index([scheduledAt])
+}
+
+model CalibrationRecord {
+  id String @id @default(cuid())
+
+  calibratedAt DateTime
+  nextDueAt    DateTime?
+  result       CalibrationResult
+
+  performedBy       String
+  referenceStandard String?
+  asFoundValue      Float?
+  asLeftValue       Float?
+  notes             String?
+
+  createdAt DateTime @default(now())
+
+  instrumentId String
+  instrument   Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@index([instrumentId, calibratedAt])
+  @@index([nextDueAt])
+}
+
+model AuditLog {
+  id        String         @id @default(cuid())
+  actorType AuditActorType @default(SYSTEM)
+  actorId   String?
+
+  action     String
+  entityType String
+  entityId   String?
+
+  details Json?
+
+  createdAt DateTime @default(now())
+
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([entityType, entityId])
+  @@index([actorType, createdAt])
+}
