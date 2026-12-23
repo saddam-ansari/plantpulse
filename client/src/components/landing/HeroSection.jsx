@@ -43,8 +43,7 @@ function HeroSection() {
                     </div>
 
                     <p className="mt-5 text-xs text-slate-500">
-                        Software-only simulation. No physical industrial equipment
-                        is connected or controlled.
+                        Software-only simulation. No physical industrial equipment is connected or controlled.
                     </p>
                 </div>
 

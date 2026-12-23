@@ -122,8 +122,9 @@ model Workspace {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
-  plants    Plant[]
-  auditLogs AuditLog[]
+  plants         Plant[]
+  auditLogs      AuditLog[]
+  sandboxSession SandboxSession?
 
   @@index([type])
   @@index([expiresAt])
@@ -420,4 +421,13 @@ model AuditLog {
   @@index([workspaceId, createdAt])
   @@index([entityType, entityId])
   @@index([actorType, createdAt])
+}
+
+model SandboxSession {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  createdAt DateTime @default(now())
+
+  workspaceId String    @unique
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 }
