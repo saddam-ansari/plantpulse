@@ -10,9 +10,7 @@ import { prisma } from '../src/config/prisma.js'
 const WORKSPACE_NAME = 'PlantPulse Shared Demo'
 const PLANT_NAME = 'Water Treatment Plant'
 
-// Fixed timestamp makes the initial measurements
-// repeatable when the seed is executed again.
-const INITIAL_TIME = new Date('2026-11-02T15:30:00.000Z')
+const INITIAL_TIME = new Date(Math.floor(Date.now() / 300000) * 300000)
 
 // Maps used to access records created during seeding.
 const areas = new Map()
@@ -830,43 +828,52 @@ for (const definition of measurementDefinitions) {
     throw new Error(`Instrument not found: ${definition.tag}`)
   }
 
-  const rawValue = convertEngineeringToRaw(
-    definition.value,
-    instrument.minRange,
-    instrument.maxRange,
-  )
-
-  await prisma.measurement.upsert({
-    where: {
-      instrumentId_recordedAt: {
-        instrumentId: instrument.id,
-        recordedAt: INITIAL_TIME,
-      },
-    },
-    update: {
-      rawValue,
-      engineeringValue: definition.value,
-      unit: instrument.unit,
-      quality: 'GOOD',
-    },
-    create: {
-      rawValue,
-      engineeringValue: definition.value,
-      unit: instrument.unit,
-      quality: 'GOOD',
-      recordedAt: INITIAL_TIME,
-      instrumentId: instrument.id,
-    },
+  const span = instrument.maxRange - instrument.minRange
+  const saved = await prisma.measurement.findMany({
+    where: { instrumentId:instrument.id, recordedAt:{ gte:new Date(INITIAL_TIME.getTime() - 287 * 300000) } },
+    select: { recordedAt:true },
   })
+  const occupied = new Set(saved.map(row => Math.floor(row.recordedAt.getTime() / 300000)))
+  const data = Array.from({ length: 288 }, (_, index) => {
+    const time = INITIAL_TIME.getTime() - index * 300000
+    const variation = index ? 0.018 * Math.sin(time / 1800000) + 0.009 * Math.cos(time / 370000) : 0
+    const value = Number((definition.value + span * variation).toFixed(3))
+    return {
+      rawValue: convertEngineeringToRaw(value, instrument.minRange, instrument.maxRange),
+      engineeringValue: value,
+      unit: instrument.unit,
+      quality: 'GOOD',
+      recordedAt: new Date(time),
+      instrumentId: instrument.id,
+    }
+  })
+  const missing = data.filter(row => !occupied.has(Math.floor(row.recordedAt.getTime() / 300000)))
+  if (missing.length) await prisma.measurement.createMany({ data:missing, skipDuplicates:true })
 }
 
-console.log('Initial measurements created:', measurementDefinitions.length)
+console.log('Prepared 24 hours of simulated readings')
 
 // ======================================================
 // 9. CREATE ALARM RULES
 // ======================================================
 
 const alarmRuleDefinitions = [
+  {
+    id: 'demo-alarm-lt103-high', name:'High treated storage level', instrumentTag:'LT-103',
+    condition:'HIGH', threshold:90, severity:'HIGH', delaySeconds:0, deadband:2,
+  },
+  {
+    id: 'demo-alarm-ait102-quality', name:'Turbidity sensor unavailable', instrumentTag:'AIT-102',
+    condition:'BAD_QUALITY', threshold:null, severity:'HIGH', delaySeconds:0, deadband:0,
+  },
+  {
+    id: 'demo-alarm-tt101-stale', name:'Filter temperature signal unreliable', instrumentTag:'TT-101',
+    condition:'BAD_QUALITY', threshold:null, severity:'MEDIUM', delaySeconds:0, deadband:0,
+  },
+  {
+    id: 'demo-alarm-ft103-low', name:'Low distribution flow', instrumentTag:'FT-103',
+    condition:'LOW', threshold:40, severity:'MEDIUM', delaySeconds:5, deadband:5,
+  },
   {
     id: 'demo-alarm-pt101-high',
     name: 'Raw Water High Pressure',
@@ -1039,7 +1046,7 @@ const alarmEventDefinitions = [
     state: 'ACTIVE',
     message: 'Filter inlet pressure is 9.2 bar. High-high limit exceeded.',
     triggerValue: 9.2,
-    triggeredAt: INITIAL_TIME,
+    triggeredAt: new Date(INITIAL_TIME.getTime() - 120000),
     acknowledgedAt: null,
     clearedAt: null,
     acknowledgedBy: null,
@@ -1050,8 +1057,8 @@ const alarmEventDefinitions = [
     state: 'ACKNOWLEDGED',
     message: 'Water turbidity is 6.4 NTU. High limit exceeded.',
     triggerValue: 6.4,
-    triggeredAt: INITIAL_TIME,
-    acknowledgedAt: new Date(INITIAL_TIME.getTime() + 60000),
+    triggeredAt: new Date(INITIAL_TIME.getTime() - 120000),
+    acknowledgedAt: new Date(INITIAL_TIME.getTime() - 60000),
     clearedAt: null,
     acknowledgedBy: 'Demo Operator',
   },
@@ -1249,7 +1256,7 @@ for (const definition of calibrationDefinitions) {
     },
     update: {
       calibratedAt: INITIAL_TIME,
-      nextDueAt: new Date('2027-05-02T15:30:00.000Z'),
+      nextDueAt: new Date(INITIAL_TIME.getTime() + 180 * 86400000),
       result: definition.result,
       performedBy: 'PlantPulse Instrumentation Team',
       referenceStandard: 'Demo Reference Standard',
@@ -1261,7 +1268,7 @@ for (const definition of calibrationDefinitions) {
     create: {
       id: `demo-calibration-${definition.tag.toLowerCase()}`,
       calibratedAt: INITIAL_TIME,
-      nextDueAt: new Date('2027-05-02T15:30:00.000Z'),
+      nextDueAt: new Date(INITIAL_TIME.getTime() + 180 * 86400000),
       result: definition.result,
       performedBy: 'PlantPulse Instrumentation Team',
       referenceStandard: 'Demo Reference Standard',

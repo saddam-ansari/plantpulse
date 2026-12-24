@@ -92,7 +92,7 @@ function ArchitectureSection() {
                     ))}
                 </div>
                 <p className="mt-10 text-center text-xs text-slate-500">
-                    This diagram represents the planned PlantPulse software architecture.
+                    This diagram represents the PlantPulse software architecture.
                 </p>
             </div>
         </section>

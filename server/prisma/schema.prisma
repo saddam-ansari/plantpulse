@@ -114,7 +114,21 @@ enum AuditActorType {
   USER
 }
 
+enum Scenario {
+  NORMAL
+  FILTER_BLOCKAGE
+  LOW_INTAKE
+  SENSOR_FAILURE
+  HIGH_LEVEL
+  PUMP_STOPPED
+  STALE_SIGNAL
+  FLOW_MISMATCH
+}
+
 model Workspace {
+  scenario  Scenario      @default(NORMAL)
+  running   Boolean       @default(true)
+  scannedAt DateTime?
   id        String        @id @default(cuid())
   name      String
   type      WorkspaceType
@@ -125,6 +139,8 @@ model Workspace {
   plants         Plant[]
   auditLogs      AuditLog[]
   sandboxSession SandboxSession?
+  passes         WorkspacePass[]
+  treatedLevel   Float           @default(78)
 
   @@index([type])
   @@index([expiresAt])
@@ -241,6 +257,7 @@ model IOController {
 }
 
 model IOChannel {
+  outputValue   Float?
   id            String     @id @default(cuid())
   tag           String
   name          String
@@ -300,9 +317,10 @@ model Measurement {
 }
 
 model AlarmRule {
-  id          String  @id @default(cuid())
-  name        String
-  description String?
+  pendingSince DateTime?
+  id           String    @id @default(cuid())
+  name         String
+  description  String?
 
   condition AlarmCondition
   threshold Float?
@@ -430,4 +448,34 @@ model SandboxSession {
 
   workspaceId String    @unique
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model Account {
+  id           String    @id @default(cuid())
+  handle       String    @unique
+  passwordHash String
+  sessionHash  String?   @unique
+  expiresAt    DateTime?
+  favoriteTag  String?
+  createdAt    DateTime  @default(now())
+}
+
+enum TeamRole {
+  OPERATOR
+  INSTRUMENTATION
+  MAINTENANCE
+  SUPERVISOR
+  VISITOR
+}
+
+model WorkspacePass {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  role        TeamRole
+  tokenHash   String    @unique
+  redeemedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId])
 }

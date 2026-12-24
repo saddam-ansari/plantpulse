@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 :root {
   font-family: Inter, Arial, sans-serif;
@@ -24,4 +24,19 @@ body {
 button,
 a {
   font: inherit;
+}
+.diagram,
+.preview {
+  background-image: radial-gradient(#20344b 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -38;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flowing {
+    animation: flow 1.6s infinite linear;
+  }
 }

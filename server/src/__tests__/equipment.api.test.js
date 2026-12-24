@@ -1,205 +1,191 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
-
-// Create mock functions before importing the application.
-const mocks = vi.hoisted(() => ({
-    getAllEquipment: vi.fn(),
-    getEquipmentById: vi.fn(),
-    createEquipment: vi.fn(),
-    updateEquipment: vi.fn(),
-    deleteEquipment: vi.fn(),
-}))
-
-// Replace the real service layer with mocked functions.
-vi.mock('../services/equipment.service.js', () => ({
-    getAllEquipment: mocks.getAllEquipment,
-    getEquipmentById: mocks.getEquipmentById,
-    createEquipment: mocks.createEquipment,
-    updateEquipment: mocks.updateEquipment,
-    deleteEquipment: mocks.deleteEquipment,
-}))
-
 import app from '../app.js'
+import { SANDBOX_COOKIE_NAME } from '../config/workspace.js'
+import * as equipment from '../services/equipment.service.js'
+import * as workspaces from '../services/workspace.service.js'
 
-// Valid CUID copied from our earlier database inspection.
-// The service is mocked, so no database lookup will occur.
-const validId = 'cmvy15st8000108d0yh7jg9ck'
+vi.mock('../services/equipment.service.js', () => ({
+  getAllEquipment: vi.fn(),
+  getEquipmentById: vi.fn(),
+  createEquipment: vi.fn(),
+  updateEquipment: vi.fn(),
+  deleteEquipment: vi.fn(),
+}))
+vi.mock('../services/workspace.service.js', () => ({
+  getSharedDemoWorkspace: vi.fn(),
+  getSandboxWorkspace: vi.fn(),
+}))
 
-const sampleEquipment = {
-    id: validId,
-    tag: 'P-TEST-101',
-    name: 'Test Transfer Pump',
-    type: 'PUMP',
-    status: 'STOPPED',
+const base = '/api/v1/equipment'
+const origin = 'http://localhost:5173'
+const cookie = SANDBOX_COOKIE_NAME + '=' + 'a'.repeat(64)
+const demo = { id: 'demo', type: 'SHARED_DEMO' }
+const sandbox = { id: 'sandbox-a', type: 'SANDBOX' }
+const id = 'cmvy15su0000408d0mooxz6uh'
+const input = { tag: 'P-101', name: 'Transfer Pump', type: 'PUMP', areaId: 'cmvy15stl000208d0p4l443fh' }
+const pump = { ...input, id, status: 'STOPPED' }
+const details = base + '/' + id
+
+function owner(method, path) {
+  return request(app)[method](path).set('Cookie', cookie).set('Origin', origin)
 }
 
+function failure(status, message) {
+  return Object.assign(new Error(message), { name: 'EquipmentError', status })
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.stubEnv('CLIENT_URL', origin)
+  workspaces.getSharedDemoWorkspace.mockResolvedValue(demo)
+  workspaces.getSandboxWorkspace.mockResolvedValue(sandbox)
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
 describe('Equipment API', () => {
-    beforeEach(() => {
-        vi.clearAllMocks()
-    })
+  it('lists equipment with demo scope and pagination', async () => {
+    const pagination = { currentPage: 1, pageSize: 10, totalRecords: 1, totalPages: 1 }
+    equipment.getAllEquipment.mockResolvedValue({ data: [pump], pagination })
+    const res = await request(app).get(base).expect(200)
+    expect(res.body.data).toEqual([pump])
+    expect(res.body.pagination).toEqual(pagination)
+    expect(equipment.getAllEquipment).toHaveBeenCalledWith(demo, expect.objectContaining({ page: 1 }))
+  })
 
-    // GET ALL EQUIPMENT
-    describe('GET /api/v1/equipment', () => {
-        it('should return all equipment successfully', async () => {
-            mocks.getAllEquipment.mockResolvedValue({
-                data: [sampleEquipment],
-                pagination: {
-                    currentPage: 1,
-                    pageSize: 10,
-                    totalRecords: 1,
-                    totalPages: 1,
-                },
-            })
+  it('rejects an invalid page', async () => {
+    await request(app)
+      .get(base + '?page=abc')
+      .expect(400)
+    expect(equipment.getAllEquipment).not.toHaveBeenCalled()
+  })
 
-            const response = await request(app)
-                .get('/api/v1/equipment')
+  it('returns details from the owner workspace', async () => {
+    equipment.getEquipmentById.mockResolvedValue(pump)
+    const res = await owner('get', details).expect(200)
+    expect(res.body.data).toEqual(pump)
+    expect(equipment.getEquipmentById).toHaveBeenCalledWith(sandbox, id)
+  })
 
-            expect(response.status).toBe(200)
-            expect(response.body.success).toBe(true)
-            expect(response.body.data).toHaveLength(1)
-            expect(response.body.data[0].tag).toBe('P-TEST-101')
-        })
+  it('returns 404 for a missing or inaccessible record', async () => {
+    equipment.getEquipmentById.mockRejectedValue(failure(404, 'Equipment not found'))
+    await owner('get', details).expect(404)
+  })
 
-        it('should reject an invalid page parameter', async () => {
-            const response = await request(app)
-                .get('/api/v1/equipment?page=abc')
+  it('rejects an invalid ID', async () => {
+    await request(app)
+      .get(base + '/bad-id')
+      .expect(400)
+    expect(equipment.getEquipmentById).not.toHaveBeenCalled()
+  })
 
-            expect(response.status).toBe(400)
-            expect(response.body.success).toBe(false)
-            expect(mocks.getAllEquipment).not.toHaveBeenCalled()
-        })
-    })
+  it('creates equipment in an authorized sandbox', async () => {
+    equipment.createEquipment.mockResolvedValue(pump)
+    const res = await owner('post', base).send(input).expect(201)
+    expect(res.body.data).toEqual(pump)
+    expect(equipment.createEquipment).toHaveBeenCalledWith(sandbox, input)
+  })
 
-    // GET EQUIPMENT BY ID
-    describe('GET /api/v1/equipment/:id', () => {
-        it('should return equipment details successfully', async () => {
-            mocks.getEquipmentById.mockResolvedValue(sampleEquipment)
+  it('rejects incomplete equipment data', async () => {
+    await owner('post', base).send({ tag: '' }).expect(400)
+    expect(equipment.createEquipment).not.toHaveBeenCalled()
+  })
 
-            const response = await request(app)
-                .get(`/api/v1/equipment/${validId}`)
+  it('updates a single field', async () => {
+    const change = { status: 'RUNNING' }
+    equipment.updateEquipment.mockResolvedValue({ ...pump, ...change })
+    const res = await owner('patch', details).send(change).expect(200)
+    expect(res.body.data.status).toBe('RUNNING')
+    expect(equipment.updateEquipment).toHaveBeenCalledWith(sandbox, id, change)
+  })
 
-            expect(response.status).toBe(200)
-            expect(response.body.success).toBe(true)
-            expect(response.body.data.id).toBe(validId)
-        })
+  it('rejects an empty PATCH', async () => {
+    await owner('patch', details).send({}).expect(400)
+    expect(equipment.updateEquipment).not.toHaveBeenCalled()
+  })
 
-        it('should return 404 when equipment does not exist', async () => {
-            mocks.getEquipmentById.mockResolvedValue(null)
+  it('deletes equipment in the verified workspace', async () => {
+    equipment.deleteEquipment.mockResolvedValue({ id, name: pump.name, tag: pump.tag })
+    const res = await owner('delete', details).expect(200)
+    expect(res.body.data.id).toBe(id)
+    expect(equipment.deleteEquipment).toHaveBeenCalledWith(sandbox, id)
+  })
 
-            const response = await request(app)
-                .get(`/api/v1/equipment/${validId}`)
+  it('returns 409 when dependencies block deletion', async () => {
+    equipment.deleteEquipment.mockRejectedValue(failure(409, 'Equipment has linked records'))
+    await owner('delete', details).expect(409)
+  })
 
-            expect(response.status).toBe(404)
-            expect(response.body.success).toBe(false)
-        })
+  it('blocks every guest write before the service runs', async () => {
+    await request(app).post(base).send(input).expect(403)
+    await request(app).patch(details).send({ status: 'FAULT' }).expect(403)
+    await request(app).delete(details).expect(403)
+    expect(equipment.createEquipment).not.toHaveBeenCalled()
+    expect(equipment.updateEquipment).not.toHaveBeenCalled()
+    expect(equipment.deleteEquipment).not.toHaveBeenCalled()
+  })
 
-        it('should reject an invalid equipment ID', async () => {
-            const response = await request(app)
-                .get('/api/v1/equipment/12345')
+  it('rejects an unknown session on reads and writes', async () => {
+    workspaces.getSandboxWorkspace.mockResolvedValue(null)
+    await owner('get', base).expect(401)
+    await owner('delete', details).expect(401)
+    expect(equipment.getAllEquipment).not.toHaveBeenCalled()
+    expect(equipment.deleteEquipment).not.toHaveBeenCalled()
+  })
 
-            expect(response.status).toBe(400)
-            expect(mocks.getEquipmentById).not.toHaveBeenCalled()
-        })
-    })
+  it('rejects an unapproved origin', async () => {
+    await request(app)
+      .delete(details)
+      .set('Cookie', cookie)
+      .set('Origin', 'https://outside.example')
+      .expect(403)
+    expect(equipment.deleteEquipment).not.toHaveBeenCalled()
+  })
 
-    // CREATE EQUIPMENT
-    describe('POST /api/v1/equipment', () => {
-        it('should create equipment successfully', async () => {
-            mocks.createEquipment.mockResolvedValue({
-                data: sampleEquipment,
-            })
+  it('rejects client workspace IDs and nested relation writes', async () => {
+    await owner('get', base + '?workspaceId=other').expect(400)
+    await owner('post', base)
+      .send({ ...input, workspaceId: 'other' })
+      .expect(400)
+    await owner('patch', details)
+      .send({ area: { connect: { id: input.areaId } } })
+      .expect(400)
+    expect(equipment.getAllEquipment).not.toHaveBeenCalled()
+    expect(equipment.createEquipment).not.toHaveBeenCalled()
+    expect(equipment.updateEquipment).not.toHaveBeenCalled()
+  })
 
-            const response = await request(app)
-                .post('/api/v1/equipment')
-                .send({
-                    tag: 'P-TEST-101',
-                    name: 'Test Transfer Pump',
-                    type: 'PUMP',
-                    areaId: validId,
-                })
+  it('passes validated filters with the verified sandbox ID', async () => {
+    equipment.getAllEquipment.mockResolvedValue({ data: [], pagination: { totalRecords: 0 } })
+    await owner('get', base)
+      .set('X-Workspace-Id', 'other')
+      .query({
+        page: '2',
+        limit: '5',
+        sortBy: 'tag',
+        status: 'RUNNING',
+        type: 'PUMP',
+        search: ' pump ',
+      })
+      .expect(200)
+    expect(equipment.getAllEquipment).toHaveBeenCalledWith(
+      sandbox,
+      expect.objectContaining({
+        page: 2,
+        limit: 5,
+        sortBy: 'tag',
+        status: 'RUNNING',
+        type: 'PUMP',
+        search: 'pump',
+      }),
+    )
+  })
 
-            expect(response.status).toBe(201)
-            expect(response.body.success).toBe(true)
-            expect(response.body.data.tag).toBe('P-TEST-101')
-        })
-
-        it('should reject invalid equipment data', async () => {
-            const response = await request(app)
-                .post('/api/v1/equipment')
-                .send({
-                    name: 'Test Pump',
-                    type: 'COMPRESSOR',
-                    areaId: validId,
-                })
-
-            expect(response.status).toBe(400)
-            expect(mocks.createEquipment).not.toHaveBeenCalled()
-        })
-    })
-
-    // UPDATE EQUIPMENT
-    describe('PATCH /api/v1/equipment/:id', () => {
-        it('should update equipment successfully', async () => {
-            mocks.updateEquipment.mockResolvedValue({
-                data: {
-                    ...sampleEquipment,
-                    status: 'RUNNING',
-                },
-            })
-
-            const response = await request(app)
-                .patch(`/api/v1/equipment/${validId}`)
-                .send({
-                    status: 'RUNNING',
-                })
-
-            expect(response.status).toBe(200)
-            expect(response.body.success).toBe(true)
-            expect(response.body.data.status).toBe('RUNNING')
-        })
-
-        it('should reject an empty update body', async () => {
-            const response = await request(app)
-                .patch(`/api/v1/equipment/${validId}`)
-                .send({})
-
-            expect(response.status).toBe(400)
-            expect(mocks.updateEquipment).not.toHaveBeenCalled()
-        })
-    })
-
-    // DELETE EQUIPMENT
-    describe('DELETE /api/v1/equipment/:id', () => {
-        it('should delete equipment successfully', async () => {
-            mocks.deleteEquipment.mockResolvedValue({
-                data: sampleEquipment,
-            })
-
-            const response = await request(app)
-                .delete(`/api/v1/equipment/${validId}`)
-
-            expect(response.status).toBe(200)
-            expect(response.body.success).toBe(true)
-            expect(response.body.data.id).toBe(validId)
-        })
-
-        it('should prevent deletion when dependencies exist', async () => {
-            mocks.deleteEquipment.mockResolvedValue({
-                error: 'EQUIPMENT_HAS_DEPENDENCIES',
-                dependencies: {
-                    instruments: 1,
-                    ioChannels: 2,
-                    alarmRules: 1,
-                    maintenanceOrders: 0,
-                },
-            })
-
-            const response = await request(app)
-                .delete(`/api/v1/equipment/${validId}`)
-
-            expect(response.status).toBe(409)
-            expect(response.body.success).toBe(false)
-            expect(response.body.dependencies.ioChannels).toBe(2)
-        })
-    })
+  it('returns 409 for a duplicate area and tag', async () => {
+    equipment.createEquipment.mockRejectedValue({ code: 'P2002' })
+    await owner('post', base).send(input).expect(409)
+  })
 })

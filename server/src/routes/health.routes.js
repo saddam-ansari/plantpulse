@@ -3,7 +3,7 @@ import { getHealthStatus, getDatabaseHealth } from '../controllers/health.contro
 
 const router = Router()
 
-router.get('/', getHealthStatus);
-router.get('/database', getDatabaseHealth);
+router.get('/', getHealthStatus)
+router.get(['/database', '/ready'], getDatabaseHealth)
 
 export default router

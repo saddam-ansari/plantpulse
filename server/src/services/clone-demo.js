@@ -96,7 +96,13 @@ export async function cloneDemo(tx, sourceId, sandboxId) {
         ...row,
         instrumentId: newId(instrumentIds, row.instrumentId),
     })
-    await copyChildren(tx.measurement, forInstruments, remapInstrument)
+    // Copy at most twelve recent samples per instrument into a private workspace.
+    const history = await tx.instrument.findMany({
+        where: { id: { in: [...instrumentIds.keys()] } },
+        select: { measurements: { take: 12, orderBy: { recordedAt: 'desc' } } },
+    })
+    const samples = history.flatMap(row => row.measurements.map(m => remapInstrument(copyFields(m))))
+    if (samples.length) await tx.measurement.createMany({ data: samples })
     await copyChildren(tx.calibrationRecord, forInstruments, remapInstrument)
 
     await copyChildren(tx.maintenanceWorkOrder, forEquipment, row => ({

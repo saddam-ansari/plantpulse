@@ -5,7 +5,7 @@ const features = [
         title: 'Equipment Monitoring',
         description:
             'Explore virtual industrial equipment including pumps, motors, tanks and control valves with simulated operating states.',
-        status: 'Planned',
+        route: '/demo/equipment',
     },
     {
         number: '02',
@@ -13,7 +13,7 @@ const features = [
         title: 'Instrumentation',
         description:
             'Understand virtual pressure, temperature, level and flow instruments with engineering units and signal values.',
-        status: 'Planned',
+        route: '/demo/instruments',
     },
     {
         number: '03',
@@ -21,7 +21,7 @@ const features = [
         title: 'I/O Management',
         description:
             'Explore simulated analog and digital input/output channels, including signal scaling and quality states.',
-        status: 'Planned',
+        route: '/demo/io-management',
     },
     {
         number: '04',
@@ -29,7 +29,7 @@ const features = [
         title: 'Alarm Management',
         description:
             'Explore process alarm conditions, priorities, acknowledgement and alarm history in a virtual environment.',
-        status: 'Planned',
+        route: '/demo/alarms',
     },
     {
         number: '05',
@@ -37,7 +37,7 @@ const features = [
         title: 'Process Simulation',
         description:
             'Learn basic industrial process behaviour through virtual equipment, operating conditions and control logic.',
-        status: 'Planned',
+        route: '/demo/simulation',
     },
     {
         number: '06',
@@ -45,7 +45,7 @@ const features = [
         title: 'Reports & Trends',
         description:
             'Explore simulated measurement trends, historical process data and operational activity reports.',
-        status: 'Planned',
+        route: '/demo/reports',
     },
 ]
 
@@ -95,16 +95,13 @@ function FeaturesSection() {
                             </p>
 
                             <div className="mt-5 border-t border-slate-800 pt-4">
-                                <span className="text-xs font-medium text-amber-400">
-                                    {feature.status}
-                                </span>
+                                <a href={feature.route} className="text-sm font-medium text-emerald-400">Explore module →</a>
                             </div>
                         </article>
                     ))}
                 </div>
                 <p className="mt-10 text-center text-xs text-slate-500">
-                    These capabilities describe the planned platform scope.
-                    All process values and equipment states will be simulated.
+                    All measurements and equipment states are simulated.
                 </p>
             </div>
         </section>

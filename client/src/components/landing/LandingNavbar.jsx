@@ -20,6 +20,7 @@ function LandingNavbar() {
           <span className="text-emerald-400">Pulse</span>
         </Link>
         <div className="hidden items-center gap-8 md:flex">
+          <Link to="/docs" className="text-sm text-slate-300 hover:text-white">Field guide</Link>
           <a
             href="#features"
             className="text-sm text-slate-400 transition hover:text-white"
@@ -67,6 +68,7 @@ function LandingNavbar() {
         >
           <div className="flex flex-col gap-5">
 
+            <Link to="/docs" className="text-sm text-slate-300">Field guide</Link>
             <a
               href="#features"
               onClick={closeMenu}

@@ -1,84 +1,48 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
-
-import MainLayout from './layouts/MainLayout'
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Route, Routes, Navigate } from 'react-router-dom'
 import LandingPage from './pages/LandingPage'
-import DashboardPage from './pages/DashboardPage'
-import PlaceholderPage from './pages/PlaceholderPage'
 
-function App() {
+const Guide = lazy(() => import('./pages/Guide'))
+const MainLayout = lazy(() => import('./layouts/MainLayout'))
+const Dashboard = lazy(() => import('./pages/DashboardPage'))
+const Equipment = lazy(() => import('./pages/Equipment'))
+const Instruments = lazy(() => import('./pages/Instruments'))
+const Channels = lazy(() => import('./pages/Channels'))
+const Alarms = lazy(() => import('./pages/Alarms'))
+const Simulation = lazy(() => import('./pages/Simulation'))
+const Maintenance = lazy(() => import('./pages/Maintenance'))
+const Team = lazy(() => import('./pages/Team'))
+const Plants = lazy(() => import('./pages/Plants'))
+const Reports = lazy(() => import('./pages/Reports'))
+
+export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/demo" element={<MainLayout />}>
-          <Route index element={<DashboardPage />} />
-          <Route
-            path="equipment"
-            element={
-              <PlaceholderPage
-                title="Equipment Management"
-                description="Manage virtual pumps, motors, valves and tanks."
-              />
-            }
-          />
-          <Route
-            path="instruments"
-            element={
-              <PlaceholderPage
-                title="Instrument Management"
-                description="Manage virtual pressure, temperature, level and flow instruments."
-              />
-            }
-          />
-          <Route
-            path="io-management"
-            element={
-              <PlaceholderPage
-                title="I/O Management"
-                description="Configure simulated analog and digital input/output channels."
-              />
-            }
-          />
-          <Route
-            path="alarms"
-            element={
-              <PlaceholderPage
-                title="Alarm Management"
-                description="Monitor and review simulated process alarms."
-              />
-            }
-          />
-          <Route
-            path="simulation"
-            element={
-              <PlaceholderPage
-                title="Simulation"
-                description="Explore isolated virtual plant simulations."
-              />
-            }
-          />
-          <Route
-            path="maintenance"
-            element={
-              <PlaceholderPage
-                title="Maintenance"
-                description="Manage virtual equipment maintenance and calibration."
-              />
-            }
-          />
-          <Route
-            path="reports"
-            element={
-              <PlaceholderPage
-                title="Reports"
-                description="Review simulated process measurements and activity reports."
-              />
-            }
-          />
-        </Route>
-      </Routes>
+      <Suspense
+        fallback={
+          <p className="p-8" role="status">
+            Opening PlantPulse…
+          </p>
+        }
+      >
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/docs" element={<Guide />} />
+          <Route path="/demo" element={<MainLayout />}>
+            <Route index element={<Dashboard />} />
+            <Route path="plants" element={<Plants />} />
+            <Route path="team" element={<Team />} />
+            <Route path="equipment" element={<Equipment />} />
+            <Route path="instruments" element={<Instruments />} />
+            <Route path="io-management" element={<Channels />} />
+            <Route path="alarms" element={<Alarms />} />
+            <Route path="simulation" element={<Simulation />} />
+            <Route path="maintenance" element={<Maintenance />} />
+            <Route path="reports" element={<Reports />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   )
 }
-
-export default App

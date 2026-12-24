@@ -9,7 +9,7 @@ import { getSandboxWorkspace } from '../services/workspace.service.js'
 vi.mock('../services/sandbox.service.js', () => ({ createSandbox: vi.fn() }))
 vi.mock('../services/workspace.service.js', () => ({ getSandboxWorkspace: vi.fn() }))
 
-// Test the route on a private Express app before enabling sandbox writes in app.js.
+// Use an isolated Express app to test the sandbox HTTP contract.
 const app = express()
 app.use(cookieParser())
 app.use('/api/v1/workspaces', sandboxRoutes)

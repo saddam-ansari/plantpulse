@@ -1,3 +1,4 @@
+import ProcessDiagram from '../ProcessDiagram'
 import { Link } from 'react-router-dom'
 
 function HeroSection() {
@@ -13,15 +14,12 @@ function HeroSection() {
                     </div>
 
                     <h1 className="max-w-2xl text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
-                        Explore Industrial Monitoring with{' '}
+                        Run a virtual water plant with{' '}
                         <span className="text-emerald-400">PlantPulse</span>
                     </h1>
 
                     <p className="mt-6 max-w-xl text-base leading-8 text-slate-400 sm:text-lg">
-                        Explore a virtual industrial environment for monitoring
-                        equipment, instruments, process signals and alarms.
-                        Learn industrial automation concepts through interactive
-                        software simulation.
+                        Watch flow, tank levels and alarms in the shared demo. Start your own two-hour sandbox to change pump speeds, simulate a blocked filter and see how the plant responds. No login required.
                     </p>
 
                     <div className="mt-8 flex flex-wrap gap-4">
@@ -63,54 +61,16 @@ function HeroSection() {
                         </span>
                     </div>
 
-                    <div className="mt-5 grid grid-cols-2 gap-3">
-                        {[
-                            { label: 'Equipment', value: '24' },
-                            { label: 'Running', value: '18' },
-                            { label: 'Active Alarms', value: '03' },
-                            { label: 'Instruments', value: '16' },
-                        ].map((metric) => (
-                            <div
-                                key={metric.label}
-                                className="rounded-xl border border-slate-800 bg-slate-950 p-4"
-                            >
-                                <p className="text-xs text-slate-400">
-                                    {metric.label}
-                                </p>
-
-                                <p className="mt-2 text-2xl font-bold text-white">
-                                    {metric.value}
-                                </p>
-                            </div>
-                        ))}
+                    <div className="preview mt-6 rounded-xl bg-slate-950 py-8">
+                        <ProcessDiagram inlet={68} storage={78} flow={125} pressure={7.3} running valve dosing/>
                     </div>
-
-                    <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950 p-5">
-                        <div className="flex items-center justify-between">
-                            <p className="text-sm font-medium text-slate-300">
-                                Process Status
-                            </p>
-
-                            <span className="text-xs text-emerald-400">
-                                Simulation preview
-                            </span>
-                        </div>
-
-                        <div className="mt-5 flex items-end gap-2">
-                            {[35, 55, 45, 70, 60, 85, 65, 90, 72, 80, 58, 75].map(
-                                (height, index) => (
-                                    <div
-                                        key={index}
-                                        className="flex-1 rounded-t-sm bg-emerald-500/70"
-                                        style={{ height: `${height}px` }}
-                                    />
-                                ),
-                            )}
-                        </div>
-
-                        <p className="mt-3 text-xs text-slate-500">
-                            Illustrative process activity — not live plant data.
-                        </p>
+                    <div className="mt-6 flex justify-around text-center">
+                        {[[5, 'Areas'], [13, 'Equipment'], [15, 'Instruments'], [34, 'I/O channels']].map(([value, label]) =>
+                            <div key={label}>
+                                <strong className="text-xl text-white">{value}</strong>
+                                <p className="text-xs text-slate-400">{label}</p>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>

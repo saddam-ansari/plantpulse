@@ -21,6 +21,16 @@ export const getSharedDemoWorkspace = async () => {
 }
 
 export const getSandboxWorkspace = async (token) => {
+    if (typeof token === 'string' && /^guest\.[a-f0-9]{64}$/.test(token)) {
+        const pass = await prisma.workspacePass.findFirst({
+            where: {
+                tokenHash: hashSandboxToken(token), redeemedAt: { not: null },
+                workspace: { type: 'SANDBOX', expiresAt: { gt: new Date() } },
+            },
+            select: { workspace: { select: workspaceSelect }, role: true },
+        })
+        return pass ? { ...pass.workspace, role: pass.role } : null
+    }
     if (
         typeof token !== 'string' ||
         !/^[a-f0-9]{64}$/.test(token)
